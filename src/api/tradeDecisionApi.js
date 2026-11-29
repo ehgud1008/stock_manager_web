@@ -62,7 +62,7 @@ export async function waitForJob(job, read, signal, onProgress = () => {}) {
 
 export function updateDecisionLocation(snapshotId, decisionId = null) {
   const url = new URL(window.location.href);
-  url.searchParams.delete('sourceRun'); url.searchParams.delete('stock');
+  url.searchParams.delete('sourceRun'); url.searchParams.delete('stock'); url.searchParams.delete('evidenceEpoch');
   if (snapshotId) url.searchParams.set('snapshot', snapshotId); else url.searchParams.delete('snapshot');
   if (decisionId) url.searchParams.set('decision', decisionId); else url.searchParams.delete('decision');
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
@@ -81,6 +81,7 @@ export function requestIdentity(storageKey, body, fresh = false) {
 }
 
 export const decisionErrorMessage = code => ({
+  STALE_SELECTION_EVIDENCE: '선정 당시 자료와 현재 저장 자료가 다릅니다. 후보 화면에서 당시 근거를 확인하세요.',
   AI_NOT_CONFIGURED: 'AI 모델 또는 API 키가 설정되지 않았습니다. 설정 후 새 평가를 실행하세요.',
   AI_PROVIDER_CHANGED: '이전 AI 공급자로 만든 작업입니다. 현재 설정으로 새 평가를 실행하세요.',
   AI_MODEL_INVALID: 'Gemini 모델 ID 설정을 확인한 후 새 평가를 실행하세요.',

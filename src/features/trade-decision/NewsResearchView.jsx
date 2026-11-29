@@ -15,7 +15,11 @@ export function BusinessResearchView({ result }) {
       <Typography variant="caption" color="text.secondary">{context.status === 'OFFICIAL_EVIDENCE' ? `공식 문서 참조: ${context.sourceIds.join(', ')}` : '공식 사업 근거 미확인 · 업종이나 매출 비중을 추정하지 않습니다.'}</Typography></Box>
     {profile?.status === 'OFFICIAL_API' && <Typography variant="body2">DART 법인명 {profile.corpName} · 공시 업종코드 {profile.industryCode || '미제공'} · {profile.source}</Typography>}
     {result.evidence.productSearch && <Typography variant="body2">공시에서 추출한 제품명으로 추가 검색: {result.evidence.productSearch}</Typography>}
-    {revenue && <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}><Typography fontWeight={600}>기업 규모 참고 · 별도 매출액 {number(revenue.value)}원</Typography><Typography variant="caption">{revenue.period} · {revenue.periodDetail} · {revenue.scope} · 출처 {revenue.sourceId}. 개별 계약 비율의 분모로 자동 대체하지 않습니다.</Typography></Box>}
+    {revenue && <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+      <Typography fontWeight={600}>기업 규모 참고 · 별도 매출액 {number(revenue.value)}원</Typography>
+      {revenue.priorValue != null && <Typography variant="body2">전기 별도 매출액 {number(revenue.priorValue)}원 · {revenue.priorPeriod}{revenue.changePct != null ? ` · 전년 대비 ${number(revenue.changePct)}%` : ''}</Typography>}
+      <Typography variant="caption">{revenue.period} · {revenue.periodDetail} · {revenue.scope} · 출처 {revenue.sourceId}. 개별 계약 비율의 분모로 자동 대체하지 않습니다.</Typography>
+    </Box>}
     {result.report.engineChanged && <Alert severity="info">이전 리포트와 엔진 입력도 달라졌습니다. 해석 변화가 뉴스 변화만으로 발생했다고 볼 수 없습니다.</Alert>}
   </Stack>;
 }

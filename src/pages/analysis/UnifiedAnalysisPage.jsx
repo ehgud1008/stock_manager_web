@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as api from '../../api/unifiedAnalysisApi';
 import SectionCard from '../../components/common/SectionCard';
+import MarketCollectionStatus, { ManualEodTarget } from '../../features/unified-analysis/MarketCollectionStatus';
 
 import { STAGES } from '../../features/screener/screenerModel';
 
@@ -189,6 +190,7 @@ export default function UnifiedAnalysisPage() {
       <Grid container spacing={2}>{[['대상 종목', run.total], ['분석 완료', run.completed], ['실패', run.failed], ['제외', run.skipped]].map(([label, value]) => <Grid key={label} size={3}>
         <Typography color="text.secondary" variant="caption">{label}</Typography><Typography sx={{ fontSize: { xs: 24, md: 32 }, fontWeight: 650 }}>{number(value, 0)}</Typography>
       </Grid>)}</Grid>
+      {run.eod && !previousClose(run) && <MarketCollectionStatus key={runId} runId={runId} active={Boolean(runIsActive)} />}
       <LinearProgress sx={{ my: 2, height: 5, borderRadius: 4 }} aria-label="종합분석 진행률" variant={run.total ? 'determinate' : running(run) ? 'indeterminate' : 'determinate'} value={run.total ? 100 * (run.completed + run.failed + run.skipped + (run.eod?.dataUnavailable || 0)) / run.total : 0} />
       {run.eod && <Stack gap={0.5} sx={{ mb: 1.5 }}>
         <Typography variant="body2">가격 기준: 키움 KRX 수정 일봉 · 자료 확인 기준 {koreanTime(run.eod.priceCutoffEpoch)}</Typography>
@@ -298,7 +300,11 @@ export default function UnifiedAnalysisPage() {
     </SectionCard>
     {mobile && <Stack direction="row" gap={1} flexWrap="wrap"><Button color="inherit" component={Link} to={run?.eod ? '/daily-reports?runId=' + encodeURIComponent(runId) : '/daily-reports'}>장 마감 리포트 열기</Button><Button color="inherit" component={Link} to="/unified-analysis/stock">개별 종합분석</Button></Stack>}
     {confirm && <Dialog open onClose={() => setConfirm(null)}><DialogTitle>{confirm === 'start' ? '시장 전체 종합분석 실행' : confirm === 'resume' ? '종합분석 재개' : '중단 상태 정리'}</DialogTitle>
-      <DialogContent>{confirm === 'start' ? `${market === 'ALL' ? '코스피·코스닥' : market} 일반주식의 추세·점수·신호를 함께 분석합니다. 가격 기준은 ${priceMode === 'EOD' ? '장 마감 자료 확인' : '전일까지 완료 일봉'}입니다. 수집에 시간이 걸리며 서버에서 계속 실행됩니다.` : confirm === 'resume' ? '실패·미처리 종목만 다시 분석합니다. 완료 결과와 대상 목록·기준일은 유지합니다.' : '서버 재시작 후 남은 실행 상태를 정리합니다. 실제 실행 중인 작업은 정리할 수 없습니다.'}</DialogContent>
+      <DialogContent>
+        {confirm === 'start' ? `${market === 'ALL' ? '코스피·코스닥' : market} 일반주식의 추세·점수·신호를 함께 분석합니다. 가격 기준은 ${priceMode === 'EOD' ? '장 마감 자료 확인' : '전일까지 완료 일봉'}입니다. 수집에 시간이 걸리며 서버에서 계속 실행됩니다.` : confirm === 'resume' ? '실패·미처리 종목만 다시 분석합니다. 완료 결과와 대상 목록·기준일은 유지합니다.' : '서버 재시작 후 남은 실행 상태를 정리합니다. 실제 실행 중인 작업은 정리할 수 없습니다.'}
+        {confirm === 'start' && priceMode === 'EOD' && <ManualEodTarget />}
+        {confirm === 'resume' && run?.eod?.deadlineEpoch && <Typography variant="body2" mt={1}>대상 거래일 {run.baseDate} · 재개 기한 {koreanTime(run.eod.deadlineEpoch)}</Typography>}
+      </DialogContent>
       <DialogActions><Button onClick={() => setConfirm(null)}>취소</Button><Button onClick={execute}>확인</Button></DialogActions>
     </Dialog>}
     {selection && <SavedUnifiedDetail key={`${selection.runId}:${selection.code}`} selection={selection} onClose={() => setSelection(null)} />}

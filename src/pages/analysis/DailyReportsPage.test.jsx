@@ -124,4 +124,20 @@ describe('장 마감 리포트 메뉴', () => {
     api.listDailyReports.mockRejectedValueOnce(new Error('조회 오류'));const view = renderPage();await screen.findByText(/보고서 목록을 조회하지 못했습니다/);expect(api.getDailyReport).not.toHaveBeenCalled();view.unmount();
     api.listDailyReports.mockResolvedValue(library);renderPage('/daily-reports?runId=bad%2Fid');await screen.findByText('보고서 링크의 실행 ID가 올바르지 않습니다.');expect(api.getDailyReport).not.toHaveBeenCalled();
   });
+  it('AI 후보 화면은 선정 근거와 고정된 종목 링크를 표시하고 성과는 요청 시 조회한다', async () => {
+    api.listAiSelections.mockResolvedValue({ items: [{ selectionId: 'pick-one', market: 'ALL', decisionEpoch: 222 }], hasMore: false });
+    api.getAiSelection.mockResolvedValue({ selectionId: 'pick-one', runId: 'run-one', tradeDate: '2026-11-27', market: 'ALL', decisionEpoch: 222,
+      criteria: '공시를 확인할 후보', coverage: { total: 4, reviewed: 3, unreviewed: 1, insufficient: 1, excluded: 0 },
+      candidates: [{ code: '005930', rank: 1, name: '삼성전자', reason: '계약 공시 확인', external: {}, evidence: [],
+        snapshotRequest: { source: 'UNIFIED_RUN_ITEM', runId: 'run-one', evidenceEpoch: 111 } }] });
+    api.getAiSelectionPerformance.mockResolvedValue({ captureMode: 'RETROSPECTIVE', v7Status: 'NO_MATCHING_V7_REPORT', metrics: {}, outcomes: {} });
+    renderPage('/daily-reports?tab=ai-selection&selectionId=pick-one');
+    expect(await screen.findByText('계약 공시 확인')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '선정 당시 종합분석 열기' })).toHaveAttribute('href', '/unified-analysis/stock?sourceRun=run-one&stock=005930&evidenceEpoch=111');
+    expect(api.listDailyReports).not.toHaveBeenCalled();
+    expect(api.getAiSelectionPerformance).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '성과 비교 조회' }));
+    expect(await screen.findByText(/사후 선정/)).toBeInTheDocument();
+    expect(api.getAiSelectionPerformance).toHaveBeenCalledWith('pick-one', expect.any(AbortSignal));
+  });
 });

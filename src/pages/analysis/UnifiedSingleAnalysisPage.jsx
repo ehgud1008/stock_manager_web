@@ -19,6 +19,7 @@ export default function UnifiedSingleAnalysisPage() {
   const snapshotRequest = useRef(null);
   const [capabilities, setCapabilities] = useState(null);
   const [capabilityError, setCapabilityError] = useState('');
+  const [importAttempt, setImportAttempt] = useState(0);
   const allowed = useMemo(() => stocks.filter(stock => stock.stockType === 'ST' && /^[0-9]{6}$/.test(stock.stockCode)), [stocks]);
   const options = useMemo(() => query.trim() ? searchStockMaster(allowed, query) : allowed.slice(0, 30), [allowed, query]);
   useEffect(() => () => active.current?.abort(), []);
@@ -32,30 +33,51 @@ export default function UnifiedSingleAnalysisPage() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('snapshot');
     const sourceRun = params.get('sourceRun'); const code = params.get('stock');
-    if (!capabilities?.enabled || (!id && !(sourceRun && /^[0-9]{6}$/.test(code)))) return;
-    const c = new AbortController(); active.current = c; setState({ status: 'running' });
-    const source = { source: 'UNIFIED_RUN_ITEM', runId: sourceRun };
-    const initial = id ? decisions.getSnapshot(id, c.signal) : decisions.startSnapshot(code,
+    const epoch = params.get('evidenceEpoch');
+    const pinned = epoch !== null;
+    if (!capabilities || (!id && !sourceRun && !pinned)) return;
+    if (pinned && (!/^[A-Za-z0-9-]{1,36}$/.test(sourceRun || '') || !/^[0-9]{6}$/.test(code || '') ||
+      !/^[1-9][0-9]*$/.test(epoch) || !Number.isSafeInteger(Number(epoch)))) {
+      setState({ status: 'error', pinned, message: '선정 근거 링크가 올바르지 않습니다.' });
+      return;
+    }
+    if (!capabilities.enabled) {
+      if (pinned) setState({ status: 'error', pinned, message: '서버에서 저장 분석을 사용할 수 없습니다.' });
+      return;
+    }
+    if (!id && !(sourceRun && /^[0-9]{6}$/.test(code))) return;
+    const c = new AbortController(); active.current = c; setState({ status: 'running', pinned });
+    const source = { source: 'UNIFIED_RUN_ITEM', runId: sourceRun, ...(pinned ? { evidenceEpoch: Number(epoch) } : {}) };
+    const initial = id && !pinned ? decisions.getSnapshot(id, c.signal) : decisions.startSnapshot(code,
       decisions.requestIdentity(`snapshot-source:${code}`, source), c.signal, source);
     initial.then(j => {
       if (!c.signal.aborted) {
         setSelected({ stockCode: j.stockCode, stockName: j.stockCode, stockType: 'ST' });
-        if (!id) decisions.updateDecisionLocation(j.id);
+        if (!id && !pinned) decisions.updateDecisionLocation(j.id);
       }
       return decisions.waitForJob(j, decisions.getSnapshot, c.signal);
     })
       .then(j => {
         if (c.signal.aborted) return;
-        if (j.status === 'FAILED') { setState({ status: 'error', failedJob: true, message: decisions.decisionErrorMessage(j.errorCode) }); return; }
+        if (j.status === 'FAILED') {
+          const stale = pinned && ['RESOURCE_NOT_FOUND', 'DECISION_CONFLICT', 'STALE_SELECTION_EVIDENCE'].includes(j.errorCode);
+          setState({ status: 'error', pinned, failedJob: true, message: decisions.decisionErrorMessage(stale ? 'STALE_SELECTION_EVIDENCE' : j.errorCode) });
+          return;
+        }
         const data = j.result.analysis;
         const stock = data.result.stock;
+        if (pinned && (stock.stockCode !== code || Date.parse(data.eod?.collectedAt) !== Number(epoch))) {
+          setState({ status: 'error', pinned, message: decisions.decisionErrorMessage('STALE_SELECTION_EVIDENCE') });
+          return;
+        }
+        if (pinned) decisions.updateDecisionLocation(j.id);
         setSelected({ stockCode: stock.stockCode, stockName: stock.stockName, marketType: stock.marketCode, stockType: 'ST' });
         setQuery(`${stock.stockName} ${stock.stockCode}`);
         setState({ status: 'success', data, snapshotId: j.id });
-      }).catch(e => { if (!c.signal.aborted) setState({ status: 'error', message: e.message }); })
+      }).catch(e => { if (!c.signal.aborted) setState({ status: 'error', pinned, retryImport: pinned, message: e.message }); })
       .finally(() => { if (active.current === c) active.current = null; });
     return () => { c.abort(); if (active.current === c) active.current = null; };
-  }, [capabilities?.enabled]);
+  }, [capabilities, importAttempt]);
 
   const select = (_, stock) => {
     active.current?.abort();
@@ -110,14 +132,16 @@ export default function UnifiedSingleAnalysisPage() {
           renderInput={params => <TextField {...params} label="종목명 또는 종목코드" placeholder="예: 삼성전자, 005930" error={status === 'error'} helperText={masterError?.message}
             InputProps={{ ...params.InputProps, endAdornment: <>{status === 'loading' && <CircularProgress size={18} />}{params.InputProps.endAdornment}</> }} />} />
         <Button variant="contained" startIcon={state.status === 'running' ? <CircularProgress size={16} color="inherit" /> : <PlayArrowRoundedIcon />}
-          onClick={execute} disabled={!selected || !capabilities || state.status === 'running'} sx={{ height: 56, minWidth: 172 }}>{state.status === 'running' ? '분석 중…' : '종합분석 실행'}</Button>
+          onClick={execute} disabled={!selected || !capabilities || state.status === 'running' || state.pinned} sx={{ height: 56, minWidth: 172 }}>{state.status === 'running' ? '분석 중…' : '종합분석 실행'}</Button>
       </Stack>
       <Typography variant="caption" color="text.secondary" display="block" mt={1.5}>현재가는 마지막 확정 종가로 평가합니다. {capabilities?.enabled ? '분석 결과를 저장하며, AI 검토는 분석 완료 후 별도로 요청할 수 있습니다.' : '결과는 이 화면에서만 유지되며, 다시 실행하면 새로 수집합니다.'}</Typography>
     </SectionCard>
     {capabilityError && <Alert severity="warning">저장 분석 설정을 확인하지 못했습니다: {capabilityError}. 기본 종목 분석을 사용할 수 있습니다.</Alert>}
     {capabilities && !capabilities.enabled && !capabilityError && <Alert severity="info">뉴스·업황 인사이트는 서버의 저장 분석 기능을 활성화한 후 사용할 수 있습니다.</Alert>}
-    {state.status === 'running' && <Box role="status"><LinearProgress sx={{ borderRadius: 2 }} /><Typography color="text.secondary" variant="body2" mt={1.5}>일봉과 부가 자료를 수집하고 추세·점수·신호를 계산하고 있습니다.</Typography></Box>}
-    {state.status === 'error' && <Alert severity="error" action={<Button color="inherit" onClick={execute}>다시 실행</Button>}>{state.message}</Alert>}
+    {state.status === 'running' && <Box role="status"><LinearProgress sx={{ borderRadius: 2 }} /><Typography color="text.secondary" variant="body2" mt={1.5}>{state.pinned ? '선정 당시 저장된 종목 분석을 확인하고 있습니다.' : '일봉과 부가 자료를 수집하고 추세·점수·신호를 계산하고 있습니다.'}</Typography></Box>}
+    {state.status === 'error' && <Alert severity="error" action={state.pinned
+      ? state.retryImport && <Button color="inherit" onClick={() => setImportAttempt(n => n + 1)}>다시 조회</Button>
+      : <Button color="inherit" onClick={execute}>다시 실행</Button>}>{state.message}</Alert>}
     {state.status === 'success' && <>
       <UnifiedAnalysisResults data={state.data} saved={Boolean(state.snapshotId)} />
       {state.snapshotId && <DecisionWorkspace key={state.snapshotId} snapshotId={state.snapshotId} stockCode={state.data.result.stock.stockCode} aiConfigured={capabilities.aiConfigured} holdingAnalysis={state.data.holdingAnalysis} integratedAvailable={Boolean(capabilities.integratedContractVersion)} />}

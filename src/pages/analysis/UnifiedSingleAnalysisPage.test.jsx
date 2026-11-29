@@ -121,4 +121,19 @@ describe('UnifiedAnalysisPage', () => {
     expect(decisionApi.startSnapshot).toHaveBeenCalledWith('005930', expect.any(String), expect.any(AbortSignal), { source: 'UNIFIED_RUN_ITEM', runId: 'run-one' });
     expect(analyzeUnifiedStock).not.toHaveBeenCalled();
   });
+  it('후보 링크는 선정 시각을 담아 가져오며 다른 시각의 응답을 표시하지 않는다', async () => {
+    getDecisionCapabilities.mockResolvedValue({ enabled: true, aiConfigured: false });
+    const epoch = Date.parse('2026-11-27T11:05:00Z');
+    window.history.replaceState({}, '', `?sourceRun=run-one&stock=005930&evidenceEpoch=${epoch}`);
+    const data = { ...unifiedAnalysisFixture(), eod: { collectedAt: '2026-11-27T11:06:00Z' } };
+    decisionApi.startSnapshot.mockResolvedValue({ id: 'wrong-time', stockCode: '005930', status: 'SUCCEEDED', result: { analysis: data } });
+    render(<UnifiedAnalysisPage />);
+    expect(await screen.findByText(/선정 당시 자료와 현재 저장 자료가 다릅니다/)).toBeInTheDocument();
+    expect(decisionApi.startSnapshot).toHaveBeenCalledWith('005930', expect.any(String), expect.any(AbortSignal),
+      { source: 'UNIFIED_RUN_ITEM', runId: 'run-one', evidenceEpoch: epoch });
+    expect(window.location.search).toContain(`evidenceEpoch=${epoch}`);
+    expect(screen.queryByText('72.5')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '종합분석 실행' })).toBeDisabled();
+    expect(analyzeUnifiedStock).not.toHaveBeenCalled();
+  });
 });
