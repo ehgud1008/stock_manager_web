@@ -18,7 +18,7 @@ const navigation = [
   { label: '내 보유종목', path: '/holdings', icon: <AssessmentOutlinedIcon /> },
   { label: '장 마감 리포트', path: '/daily-reports', icon: <SummarizeOutlinedIcon /> },
   { label: '종합분석', path: '/unified-analysis', icon: <AutoAwesomeOutlinedIcon /> },
-  { label: '종목 분석', path: '/analysis/005930', icon: <AssessmentOutlinedIcon /> },
+  { label: '개별 종목분석', path: '/analysis/005930', icon: <AssessmentOutlinedIcon /> },
   ] },
   { label: '분석·검증 도구', items: [
   { label: '스크리너', path: '/screener', icon: <TuneOutlinedIcon /> },
