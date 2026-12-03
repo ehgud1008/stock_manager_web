@@ -2,10 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DailyReportsPage from './DailyReportsPage';
+import { readResearch } from '../../api/researchApi';
 import * as api from '../../api/unifiedAnalysisApi';
 import { PortfolioWorkspace, OperationsWorkspace } from '../../features/unified-analysis/PortfolioPanel';
 
 vi.mock('../../api/unifiedAnalysisApi');
+vi.mock('../../api/researchApi', async original => ({...await original(), readResearch:vi.fn()}));
 vi.mock('../../features/unified-analysis/PortfolioPanel', () => ({ PortfolioWorkspace: vi.fn(() => <div>계좌 검증 영역</div>), OperationsWorkspace: vi.fn(({ reportId }) => <div>운영 영역 {reportId}</div>) }));
 vi.mock('../../features/unified-analysis/ReportPerformancePanel', () => ({ default: ({ runId }) => <div>사후 성과 {runId}</div> }));
 vi.mock('../../features/unified-analysis/ScenarioMonitoringPanel', () => ({ default: ({ runId }) => <div>시나리오 추적 {runId}</div> }));
@@ -23,6 +25,15 @@ describe('장 마감 리포트 메뉴', () => {
     api.getDailyReport.mockResolvedValue({ state: 'READY', report, notificationState: 'DISABLED' });
   });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+  it('시장 요약에서 같은 거래일의 미발행 상태를 조회한다',async () => {
+    readResearch.mockResolvedValue([]);
+    renderPage('/daily-reports?runId=ready&day=2026-10-14&reportId=stale');
+    await screen.findByText('오늘은 조건을 충족한 종목이 없습니다');
+    fireEvent.click(screen.getByRole('tab',{name:'종합 연구'}));
+    expect(await screen.findByText('2026-10-13 · 선택한 종류의 보고서 미발행')).toBeVisible();
+    expect(screen.getByTestId('location')).not.toHaveTextContent('reportId=stale');
+    expect(readResearch.mock.calls.every(([url]) => url.includes('tradeDate=2026-10-13'))).toBe(true);
+  });
   it('진행 중인 최신 실행 대신 최신 확정 보고서를 열고 이전 날짜임을 표시한다', async () => {
     renderPage(); await screen.findByText('오늘은 조건을 충족한 종목이 없습니다');
     expect(api.getDailyReport).toHaveBeenCalledWith('ready', expect.any(AbortSignal));
@@ -37,6 +48,15 @@ describe('장 마감 리포트 메뉴', () => {
     expect(api.getDailyReport).toHaveBeenCalledWith('old-report', expect.any(AbortSignal));
     expect(screen.getByText(/현재 표시 기준일은 2026-10-01/)).toBeInTheDocument();
     expect(api.getDailyReport.mock.calls.some(([id]) => id === 'ready')).toBe(false);
+  });
+  it('시장 요약의 성과 탭 직접 링크는 전체 선정 이력만 제공한다', async () => {
+    api.getDailyReport.mockResolvedValue({ state: 'READY', report: { ...report, version: 'market-close-v1' } });
+    renderPage('/daily-reports?tab=performance&tracking=report&runId=ready');
+    expect(await screen.findByText(/선택한 보고서는 시장 요약 전용/)).toBeInTheDocument();
+    expect(screen.getByText('전체 선정 이력 추적')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '선택 보고서만' })).toBeDisabled();
+    expect(screen.queryByText('사후 성과 ready')).not.toBeInTheDocument();
+    expect(screen.queryByText('시나리오 추적 ready')).not.toBeInTheDocument();
   });
   it('성과와 운영은 해당 탭에서만 열며 URL에 탭 선택을 보존한다', async () => {
     renderPage(); await screen.findByText('오늘은 조건을 충족한 종목이 없습니다');
@@ -76,6 +96,7 @@ describe('장 마감 리포트 메뉴', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('runId=ready');
     fireEvent.click(screen.getByRole('button', { name: '최신 확정 보고서 보기' }));
     expect(screen.getByText('전체 선정 이력 추적')).toBeInTheDocument();
+    await act(async () => {});
     expect(screen.getByText('사후 성과 new-selection')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('runId=new-selection');
   });

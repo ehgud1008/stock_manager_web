@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import DashboardPage from './DashboardPage';
+import DashboardPage from './ResearchDashboardPage';
 import * as api from '../../api/unifiedAnalysisApi';
 
 vi.mock('../../api/unifiedAnalysisApi');
+vi.mock('../../features/research/DashboardResearch', () => ({ default: () => null }));
 
 describe('DashboardPage', () => {
   beforeEach(() => {
@@ -16,8 +17,8 @@ describe('DashboardPage', () => {
 
     expect(screen.getByRole('heading', { name: '오늘의 시장을 한눈에' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '종목 검색' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: '시장·선정 종목 보기' })).toHaveAttribute('href', '/daily-reports?runId=report-1');
-    expect(screen.getByRole('link', { name: /시장 전체에서 종목 찾기/ })).toHaveAttribute('href', '/unified-analysis');
+    expect(await screen.findByRole('link', { name: '시장 요약 보기' })).toHaveAttribute('href', '/daily-reports?runId=report-1');
+    expect(screen.getByRole('link', { name: /저장된 분석에서 종목 찾기/ })).toHaveAttribute('href', '/unified-analysis');
     expect(screen.getByRole('link', { name: /내 보유종목 확인/ })).toHaveAttribute('href', '/holdings');
     expect(screen.queryByText('최근 분석 이력')).not.toBeInTheDocument();
     expect(api.startUnifiedRun).not.toHaveBeenCalled();

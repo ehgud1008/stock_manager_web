@@ -8,6 +8,10 @@ const endpoint = '/v1/swing-backtests/market-runs';
 const states = { QUEUED: '대기', RUNNING: '실행 중', COMPLETE: '완료', CANCELLED: '중단', FAILED: '실패' };
 const marketNames = { ALL: 'KOSPI + KOSDAQ', KOSPI: 'KOSPI', KOSDAQ: 'KOSDAQ' };
 const strategies = { BREAKOUT: '20일 최고가 돌파', VOLUME_BREAKOUT: '20일 돌파 + 거래량 1.5배' };
+const populationByVersion = {
+  KRX_BREAKOUT_1: 'KRX 일별 종목 목록',
+  KIWOOM_BREAKOUT_1: '키움 현재 상장 주식 목록',
+};
 const settlement = { UNRESOLVED: '계좌 성과 미확정', WRITE_OFF: '회수액 0원 가정' };
 const labels = { NO_OPEN: '시가 없음', BASIS_CHANGE: '기준가 변경', UNKNOWN_EQUITY: '평가액 미확인',
   ALREADY_HELD: '기보유', POSITION_LIMIT: '보유 한도', INSUFFICIENT_CASH: '현금 부족', CLOSED: '청산',
@@ -41,12 +45,24 @@ function monthlyReturns(result) {
   return months;
 }
 
+function useMarketRunResult(id, state, attempt) {
+  const [entry, setEntry] = useState(null);
+  useEffect(() => {
+    if (!id || state !== 'COMPLETE') return;
+    const controller = new AbortController();
+    httpClient.get(endpoint + '/' + id + '/result', { timeout: 120000, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setEntry({id, attempt, data:data.data}); })
+      .catch(error => { if (!controller.signal.aborted) setEntry({id, attempt, error:error.message}); });
+    return () => controller.abort();
+  }, [id, state, attempt]);
+  return state === 'COMPLETE' && entry?.id === id && entry?.attempt === attempt ? entry : {};
+}
+
 export default function MarketResearch() {
   const [form, setForm] = useState(initial);
   const [jobs, setJobs] = useState([]);
   const [selected, setSelected] = useState('');
   const [other, setOther] = useState('');
-  const [result, setResult] = useState(null);
   const [page, setPage] = useState(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -69,15 +85,10 @@ export default function MarketResearch() {
     const handle = setInterval(() => refresh().catch(e => setError(e.message)), 5000);
     return () => clearInterval(handle);
   }, [active, refresh]);
-  useEffect(() => {
-    setResult(null); setPage(0);
-    if (job?.state !== 'COMPLETE') return undefined;
-    let ignore = false;
-    httpClient.get(endpoint + '/' + selected + '/result', { timeout: 120000 })
-      .then(({ data }) => { if (!ignore) setResult(data.data); })
-      .catch(e => { if (!ignore) setError(e.message); });
-    return () => { ignore = true; };
-  }, [selected, job?.state, detailAttempt]);
+  const primary = useMarketRunResult(selected, job?.state, detailAttempt);
+  const secondary = useMarketRunResult(other, compare?.state, detailAttempt);
+  const result = primary.data;
+  useEffect(() => { setPage(0); }, [selected]);
 
   const action = async (event, kind) => {
     event.preventDefault(); setLoading(true); setError('');
@@ -128,16 +139,20 @@ export default function MarketResearch() {
         {job && ['QUEUED','RUNNING','FAILED','CANCELLED'].includes(job.state) &&
           <Button disabled={loading} onClick={e => action(e, ['FAILED','CANCELLED'].includes(job.state) ? 'retry' : 'cancel')}>
             {['FAILED','CANCELLED'].includes(job.state) ? '이어서 재시도' : '실행 중단'}</Button>}
+        {primary.error && <Alert severity="error">기준 실행 결과 조회 실패 · {primary.error}</Alert>}
         {job?.metrics && <>
           <TextField select label="비교할 실행" value={other} onChange={e => setOther(e.target.value)}>
             <MenuItem value="">선택하세요</MenuItem>
             {jobs.filter(j => j.metrics && j.id !== selected).map(j => <MenuItem key={j.id} value={j.id}>{describe(j)}</MenuItem>)}
           </TextField>
+          {secondary.error && <Alert severity="warning">비교 실행 모집단 조회 실패 · {secondary.error}</Alert>}
+          {result?.version && secondary.data?.version && result.version !== secondary.data.version && <Alert severity="warning">두 실행의 백테스트 버전이 다릅니다. 아래 모집단을 확인하세요.</Alert>}
           {compare && (job.spec.from !== compare.spec.from || job.spec.to !== compare.spec.to || job.spec.market !== compare.spec.market)
             && <Alert severity="warning">두 실행의 시장 또는 평가 기간이 다릅니다.</Alert>}
           <TableContainer><Table size="small"><TableHead><TableRow><TableCell>항목</TableCell>
             {views.map((j,i) => <TableCell key={j.id}>{i ? '비교' : '기준'} · {j.id.slice(0,8)}</TableCell>)}</TableRow></TableHead>
             <TableBody>
+              <TableRow><TableCell>실행 모집단</TableCell>{views.map(j => <TableCell key={j.id}>{populationByVersion[(j.id === selected ? result : secondary.data)?.version] || '미확인'}</TableCell>)}</TableRow>
               <TableRow><TableCell>미확인 정산 처리</TableCell>{views.map(j => <TableCell key={j.id}>{settlement[j.spec.missingSettlement || 'UNRESOLVED']}</TableCell>)}</TableRow>
               {fields.map(([k,label]) => <TableRow key={k}><TableCell>{label}</TableCell>{views.map(j => <TableCell key={j.id}>{fmt(j.spec[k])}</TableCell>)}</TableRow>)}
               {metrics.map(([k,label,unit]) => <TableRow key={k}><TableCell>{label}</TableCell>{views.map(j => <TableCell key={j.id}>{fmt(j.metrics[k],unit)}</TableCell>)}</TableRow>)}
@@ -145,7 +160,7 @@ export default function MarketResearch() {
         </>}
       </Stack>}
     </SectionCard>
-    {result && <SectionCard title="월별 계좌 성과" caption={result.version === 'KRX_BREAKOUT_1' ? 'KRX 일별 종목 목록으로 실행한 과거 결과' : '키움 현재 상장 주식 목록으로 실행한 결과'}>
+    {result && <SectionCard title="월별 계좌 성과" caption={'실행 모집단 · ' + (populationByVersion[result.version] || '확인되지 않음') + (result.version ? ' · ' + result.version : '')}>
       <TableContainer sx={{ maxHeight: 320 }}><Table stickyHeader size="small"><TableHead><TableRow>
         {['월','거래일','월 마지막 평가액','기간 수익률'].map(label => <TableCell key={label}>{label}</TableCell>)}
       </TableRow></TableHead><TableBody>{monthlyReturns(result).map(m => <TableRow key={m.month}>
@@ -153,7 +168,7 @@ export default function MarketResearch() {
         <TableCell>{fmt(m.start > 0 && m.end != null ? 100 * (m.end / m.start - 1) : null,'%')}</TableCell>
       </TableRow>)}</TableBody></Table></TableContainer>
     </SectionCard>}
-    {result && <SectionCard title="선정 종목과 거래 내역" caption={'평가 거래일 ' + result.days.length + '일 · 마지막 날 시장 종목 ' + result.days.at(-1).universe + '개'}>
+    {result && <SectionCard title="선정 종목과 거래 내역" caption={'평가 거래일 ' + result.days.length + '일 · 마지막 평가일 대상 ' + fmt(result.days.at(-1)?.universe, '종목')}>
       <Stack gap={1.5}>
         {!!result.unconfirmedEmptyDates.length && <Alert severity="warning"><details><summary>휴장 여부를 확인할 평일 {result.unconfirmedEmptyDates.length}일</summary>{result.unconfirmedEmptyDates.join(', ')}</details></Alert>}
         {result.metrics.returnPct == null && <Alert severity="warning">보유 종목의 가격 또는 기준가를 추적할 수 없는 날이 있어 전체 기간 계좌 성과를 확정할 수 없습니다.</Alert>}

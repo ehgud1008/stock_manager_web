@@ -72,7 +72,7 @@ describe('StockAnalysisPage', () => {
     expect(screen.getAllByText('69.2')).not.toHaveLength(0);
     expect(screen.getByText(/눌림목 확인 후 진입을 기다립니다/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '단타 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText('팩터별 점수')).toBeInTheDocument();
+    expect(screen.getByText('스윙 팩터 점수')).toBeInTheDocument();
     expect(screen.getByText('일봉 기술점수')).toBeInTheDocument();
     expect(screen.getByText('주봉 기술점수')).toBeInTheDocument();
     expect(screen.getByText('월봉 기술점수')).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import CollectionItemsPanel from '../../features/unified-analysis/CollectionItemsPanel';
 import SavedUnifiedDetail from '../../features/unified-analysis/SavedUnifiedDetail';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
@@ -39,6 +40,7 @@ export default function UnifiedAnalysisPage() {
   const [archived, setArchived] = useState(() => searchParams.get('archived') === 'true');
   const [priceMode, setPriceMode] = useState('EOD');
   const [runs, setRuns] = useState([]);
+  const [collectionContext, setCollectionContext] = useState(null);
   const [runsLoaded, setRunsLoaded] = useState(false);
   const [runId, setRunId] = useState(() => /^[0-9a-f-]{36}$/i.test(searchParams.get('runId') || '') ? searchParams.get('runId') : '');
   const [market, setMarket] = useState('ALL');
@@ -62,13 +64,14 @@ export default function UnifiedAnalysisPage() {
     const controller = new AbortController();
     const request = archived ? api.listUnifiedRuns(controller.signal, true) : api.listUnifiedRuns(controller.signal);
     request.then(data => {
-      if (!controller.signal.aborted) { setRuns(data); setRunId(id => id || data[0]?.runId || ''); }
-    }).catch(e => { if (!controller.signal.aborted) setError(e.message); })
-      .finally(() => { if (!controller.signal.aborted) setRunsLoaded(true); });
+      if (!controller.signal.aborted) { setRuns(data); setRunId(id => id || data[0]?.runId || ''); setRunsLoaded(true); }
+    }).catch(e => { if (!controller.signal.aborted) { setError(e.message); setRunsLoaded(true); } });
     return () => controller.abort();
   }, [refresh, archived]);
+  const listedRun = runs.find(item => item.runId === runId);
+  const collectionOnly = !archived && listedRun?.engineVersion?.startsWith('eod-collection-v1/');
   useEffect(() => {
-    if (!runId) return undefined;
+    if (!runId || collectionOnly || !runsLoaded) return undefined;
     const controller = new AbortController(); let timer;
     setResult(null); setLoading(true); setError('');
     const load = async () => {
@@ -83,11 +86,34 @@ export default function UnifiedAnalysisPage() {
     };
     load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [runId, filters, page, size, refresh, archived]);
+  }, [runId, filters, page, size, refresh, archived, collectionOnly, runsLoaded]);
 
-  const run = result?.run || runs.find(item => item.runId === runId);
+  const run = listedRun || (result?.run?.runId === runId ? result.run : null);
+  const context = collectionOnly && collectionContext?.runId === runId ? collectionContext : null;
+  const researchDay = run?.eod?.tradeDate || run?.baseDate;
+  const researchLink = view => {
+    const query = new URLSearchParams({ view });
+    if (researchDay) query.set('day', researchDay);
+    if (context?.revision) query.set('revision', context.revision);
+    return '/unified-analysis/research?' + query;
+  };
+  const reportQuery = new URLSearchParams();
+  if (run?.eod || collectionOnly) reportQuery.set('runId',runId);
+  if (researchDay) reportQuery.set('day',researchDay);
+  const reportLink = '/daily-reports' + (reportQuery.size ? '?' + reportQuery : '');
   const activeInMode = mode => !archived && runs.some(item => running(item) && (mode === 'PREVIOUS_CLOSE' ? previousClose(item) : !previousClose(item)));
   const runIsActive = !archived && running(run);
+  useEffect(() => {
+    if (!collectionOnly || !runIsActive) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api.listUnifiedRuns(controller.signal);
+        if (!controller.signal.aborted) setRuns(data);
+      } catch (error) { if (!controller.signal.aborted) setError(error.message); }
+    }, 30000);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [collectionOnly, runIsActive, listedRun, refresh]);
   const selectHistory = () => {
     setRuns([]);
     setRunsLoaded(false);
@@ -139,11 +165,12 @@ export default function UnifiedAnalysisPage() {
   </>;
 
   return <Stack gap={2.5}>
+    <Stack direction="row" gap={1} flexWrap="wrap">{[['collection','수집 현황'],['evidence','연구 결과'],['tracking','예측 추적']].map(([view,title]) => <Button key={view} component={Link} to={researchLink(view)} disabled={(!researchDay && (!runsLoaded || Boolean(runId))) || (collectionOnly && !context)}>{title}</Button>)}</Stack>
     <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={2}>
       <Box><Typography variant="overline" color="primary.main">UNIFIED ANALYSIS</Typography><Typography variant="h1" sx={{ fontSize: { xs: '1.8rem', md: '2.5rem' } }} mt={0.5}>종합분석</Typography>
-        <Typography color="text.secondary" mt={1}>시장 전체의 추세와 매매 조건을 함께 분석하고, 원하는 종목을 찾아보세요.</Typography></Box>
+        <Typography color="text.secondary" mt={1}>실행 거래일을 선택해 수집 원자료와 저장된 종목 분석 결과를 확인하세요.</Typography></Box>
       <Stack direction="row" gap={1} sx={{ display: { xs: 'none', sm: 'flex' }, alignSelf: 'flex-start', flexShrink: 0 }}>
-        <Button color="inherit" component={Link} to={run?.eod ? '/daily-reports?runId=' + encodeURIComponent(runId) : '/daily-reports'}>장 마감 리포트 열기</Button>
+        <Button color="inherit" component={Link} to={reportLink}>장 마감 리포트 열기</Button>
         <Button variant="outlined" color="inherit" component={Link} to="/unified-analysis/stock">개별 종합분석</Button>
       </Stack>
     </Stack>
@@ -151,7 +178,7 @@ export default function UnifiedAnalysisPage() {
     <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} alignItems={{ sm: 'center' }}>
       <TextField select label="분석 실행 이력" value={runs.some(item => item.runId === runId) ? runId : ''} disabled={busy} onChange={e => { setRunId(e.target.value); setPage(0); setSelection(null); }} sx={{ flex: 1, minWidth: 0 }}>
         <MenuItem value="">{runId ? '실행 정보를 불러오는 중' : '저장된 실행 없음'}</MenuItem>
-        {runs.map(item => <MenuItem key={item.runId} value={item.runId}>{item.baseDate} · {item.market === 'ALL' ? '전체 시장' : item.market} · {STATUS[item.status]}{previousClose(item) ? ' · 전일까지 완료 일봉' : ''}{archived ? ` · ${item.runId.slice(0, 8)}` : ''}</MenuItem>)}
+        {runs.map(item => <MenuItem key={item.runId} value={item.runId}>{item.baseDate} · {item.market === 'ALL' ? '코스피·코스닥' : item.market} · {STATUS[item.status]}{previousClose(item) ? ' · 전일까지 완료 일봉' : ''}{archived ? ` · ${item.runId.slice(0, 8)}` : ''}</MenuItem>)}
       </TextField>
       <Stack direction="row" gap={1}>
         <Button color="inherit" startIcon={<RefreshRoundedIcon />} disabled={busy} onClick={() => { setError(''); setRefresh(n => n + 1); }}>새로고침</Button>
@@ -162,17 +189,17 @@ export default function UnifiedAnalysisPage() {
     {archived && <Alert severity="info">통합 전 전체 종목분석 이력입니다. 저장된 결과와 차트를 조회할 수 있습니다.</Alert>}
     {run && <Box sx={{ borderLeft: '3px solid', borderColor: run.failed ? 'warning.main' : 'primary.main', pl: 2 }}>
       <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-        <Typography variant="body2" fontWeight={650}>선택한 결과는 {run.baseDate} {run.eod ? '거래일' : '기준일'} 기준입니다.</Typography>
+        <Typography variant="body2" fontWeight={650}>선택한 결과는 {researchDay} {run.eod ? '거래일' : '기준일'} 기준입니다.</Typography>
         <Chip size="small" label={STATUS[run.status]} color={run.failed ? 'warning' : 'default'} variant="outlined" />
       </Stack>
-      <Typography variant="body2" color="text.secondary" mt={0.75}>완료 {number(run.completed, 0)} · 실패 {number(run.failed, 0)} · 제외 {number(run.skipped, 0)}종목. {runIsActive ? '완료된 결과부터 조회할 수 있습니다.' : '완료된 종목의 결과를 조회할 수 있습니다.'}</Typography>
+      <Typography variant="body2" color="text.secondary" mt={0.75}>실행 대상 {number(run.total, 0)}종목 · 완료 {number(run.completed, 0)} · 실패 {number(run.failed, 0)} · 제외 {number(run.skipped, 0)}종목. {runIsActive ? '완료된 결과부터 조회할 수 있습니다.' : '완료된 종목의 결과를 조회할 수 있습니다.'}</Typography>
       {runIsActive && <LinearProgress aria-label="분석 진행 중" sx={{ mt: 1 }} />}
       {!archived && !!run.failed && <Button size="small" color="inherit" onClick={() => setOperations(true)}>실패 항목과 실행 상태 확인</Button>}
     </Box>}
     <Box id="analysis-operations" hidden={archived || (!operations && (!!run || !runsLoaded))}>
       <Stack gap={2}>
     <SectionCard title="시장 전체 분석" caption={priceMode === 'EOD'
-      ? '한국시간 20시 이후 분석 가능한 거래일의 마감 자료를 확인합니다. 기준일 시가 2,000원 이하 종목은 시장 통계에 포함합니다.'
+      ? '한국시간 20시 이후 분석 가능한 거래일의 마감 자료를 확인합니다. 종목별 수집 범위는 해당 거래일의 연구 마스터에서 확인하세요.'
       : '전일까지의 완료 일봉을 사용합니다. 장 마감 분석이 진행 중이면 먼저 처리될 때까지 대기합니다.'}>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
         <TextField select size="small" label="분석 대상 시장" value={market} disabled={busy} onChange={e => setMarket(e.target.value)} sx={{ minWidth: 180 }}>
@@ -206,6 +233,7 @@ export default function UnifiedAnalysisPage() {
     </SectionCard>}
       </Stack>
     </Box>
+    {collectionOnly ? <CollectionItemsPanel key={runId + ':' + refresh} runId={runId} onContext={setCollectionContext} /> : <>
     <SectionCard title="종목 찾기" caption={archived ? "종목명·시장·매매 신호로 저장된 결과를 검색하세요." : "종목명·시장·스테이지로 저장된 결과를 검색하세요."}>
       <Box component="form" onSubmit={e => { e.preventDefault(); setFilters({ ...draft }); setPage(0); }}><Stack gap={1.5}>
         <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
@@ -298,15 +326,16 @@ export default function UnifiedAnalysisPage() {
       </>}
       <TablePagination component="div" count={result?.totalElements || 0} page={page} rowsPerPage={size} rowsPerPageOptions={[20, 50, 100]} onPageChange={(_, value) => setPage(value)} onRowsPerPageChange={e => { setSize(Number(e.target.value)); setPage(0); }} labelRowsPerPage="표시 개수" labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${number(count, 0)}종목`} getItemAriaLabel={type => type === 'next' ? '다음 페이지' : '이전 페이지'} sx={{ '& .MuiTablePagination-toolbar': { flexWrap: 'wrap', px: 0 }, '& .MuiTablePagination-selectLabel': { display: { xs: 'none', sm: 'block' } } }} />
     </SectionCard>
-    {mobile && <Stack direction="row" gap={1} flexWrap="wrap"><Button color="inherit" component={Link} to={run?.eod ? '/daily-reports?runId=' + encodeURIComponent(runId) : '/daily-reports'}>장 마감 리포트 열기</Button><Button color="inherit" component={Link} to="/unified-analysis/stock">개별 종합분석</Button></Stack>}
+    </>}
+    {mobile && <Stack direction="row" gap={1} flexWrap="wrap"><Button color="inherit" component={Link} to={reportLink}>장 마감 리포트 열기</Button><Button color="inherit" component={Link} to="/unified-analysis/stock">개별 종합분석</Button></Stack>}
     {confirm && <Dialog open onClose={() => setConfirm(null)}><DialogTitle>{confirm === 'start' ? '시장 전체 종합분석 실행' : confirm === 'resume' ? '종합분석 재개' : '중단 상태 정리'}</DialogTitle>
       <DialogContent>
-        {confirm === 'start' ? `${market === 'ALL' ? '코스피·코스닥' : market} 일반주식의 추세·점수·신호를 함께 분석합니다. 가격 기준은 ${priceMode === 'EOD' ? '장 마감 자료 확인' : '전일까지 완료 일봉'}입니다. 수집에 시간이 걸리며 서버에서 계속 실행됩니다.` : confirm === 'resume' ? '실패·미처리 종목만 다시 분석합니다. 완료 결과와 대상 목록·기준일은 유지합니다.' : '서버 재시작 후 남은 실행 상태를 정리합니다. 실제 실행 중인 작업은 정리할 수 없습니다.'}
+        {confirm === 'start' ? `${market === 'ALL' ? '코스피·코스닥' : market} 일반주식의 ${priceMode === 'EOD' ? '장 마감 원자료를 수집합니다.' : '전일까지 완료된 일봉으로 추세·점수·신호를 분석합니다.'} 수집에 시간이 걸리며 서버에서 계속 실행됩니다.` : confirm === 'resume' ? '실패·미처리 종목만 다시 분석합니다. 완료 결과와 대상 목록·기준일은 유지합니다.' : '서버 재시작 후 남은 실행 상태를 정리합니다. 실제 실행 중인 작업은 정리할 수 없습니다.'}
         {confirm === 'start' && priceMode === 'EOD' && <ManualEodTarget />}
         {confirm === 'resume' && run?.eod?.deadlineEpoch && <Typography variant="body2" mt={1}>대상 거래일 {run.baseDate} · 재개 기한 {koreanTime(run.eod.deadlineEpoch)}</Typography>}
       </DialogContent>
       <DialogActions><Button onClick={() => setConfirm(null)}>취소</Button><Button onClick={execute}>확인</Button></DialogActions>
     </Dialog>}
-    {selection && <SavedUnifiedDetail key={`${selection.runId}:${selection.code}`} selection={selection} onClose={() => setSelection(null)} />}
+    {!collectionOnly && selection && <SavedUnifiedDetail key={`${selection.runId}:${selection.code}`} selection={selection} onClose={() => setSelection(null)} />}
   </Stack>;
 }

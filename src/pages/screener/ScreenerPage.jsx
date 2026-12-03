@@ -108,7 +108,7 @@ function ScreenerScreen({ mode, setMode, interval, setInterval, filtersByMode, s
               <Button size="small" variant="contained" onClick={() => setRunDialog(true)} disabled={running || api.submitting || api.loading}>엔진 실행</Button>
             </Stack>
           </Stack>
-          {api.run && <Typography variant="caption">대상 {api.run.totalCount} · 분석 {api.run.completedCount} · 실패 {api.run.failedCount} · 제외 {api.run.skippedCount} / {api.run.request.market} {api.run.request.stockCodes?.length ? `지정 ${api.run.request.stockCodes.length}종목` : '시장 전체'} · 실행 ID {api.run.runId}{api.run.errorCode ? ` · ${api.run.errorCode}` : ''}</Typography>}
+          {api.run && <Typography variant="caption">대상 {api.run.totalCount} · 분석 {api.run.completedCount} · 실패 {api.run.failedCount} · 제외 {api.run.skippedCount} / {api.run.request.market === 'ALL' ? '코스피·코스닥' : api.run.request.market} · {api.run.request.stockCodes?.length ? `지정 ${api.run.request.stockCodes.length}종목` : '선택 시장 ST 분류 종목'} · 실행 ID {api.run.runId}{api.run.errorCode ? ` · ${api.run.errorCode}` : ''}</Typography>}
           {!api.error && (api.loading || running) && <LinearProgress aria-label="스크리너 진행률" variant={running && api.run.totalCount > 0 ? 'determinate' : 'indeterminate'} value={api.run?.totalCount ? Math.min(100, processed / api.run.totalCount * 100) : 0} />}
           {running && <Typography variant="caption">{processed} / {api.run.totalCount || '목록 수집 중'} 처리 · {api.error ? '자동 상태 확인이 멈췄습니다. 결과 조회로 다시 확인해 주세요.' : '2.5초마다 상태 확인. 완료 후 결과를 불러옵니다.'} 서버 재시작 후 진행이 멈췄다면 중단 상태 정리를 눌러 주세요.</Typography>}
         </Stack>
@@ -127,7 +127,7 @@ function ScreenerScreen({ mode, setMode, interval, setInterval, filtersByMode, s
       </SectionCard>
       <Box mt={2.5}><SectionCard title="탐색 조건" caption="조건을 바꾸면 결과에 바로 반영됩니다. 스윙과 단타의 필터는 따로 유지됩니다." action={<Button size="small" color="inherit" startIcon={<RestartAltRoundedIcon />} onClick={reset} sx={{ whiteSpace: 'nowrap' }}>초기화{filterCount ? ` (${filterCount})` : ''}</Button>}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: '1fr 1.4fr 1.2fr 1fr 1fr' }, gap: 1.5 }}>
-          {selectField('시장', 'market', [['ALL', '전체 시장'], ['KOSPI', 'KOSPI'], ['KOSDAQ', 'KOSDAQ']])}
+          {selectField('시장', 'market', [['ALL', '코스피·코스닥'], ['KOSPI', 'KOSPI'], ['KOSDAQ', 'KOSDAQ']])}
           {selectField('스테이지 전환', 'transition', [['ALL', '전체 전환'], ['RECENT', `최근 3${snapshot.unit} 내 전환`], ['5_6', `5 → 6 · 최근 3${snapshot.unit}`], ['6_1', `6 → 1 · 최근 3${snapshot.unit}`], ['HOLD_1', `Stage 1 · 4${snapshot.unit} 이상 유지`], ['REVERSE', '최근 전환이 역행']])}
           {selectField('EMA 기울기', 'slope', [['ALL', '전체 방향'], ['ALL_UP', '세 선 모두 상승'], ['MID_LONG_UP', '중·장기선 상승']])}
           {selectField('중·장기 거리', 'gap', [['ALL', '확대·축소 전체'], ['EXPANDING', '거리 확대'], ['CONTRACTING', '거리 축소']])}

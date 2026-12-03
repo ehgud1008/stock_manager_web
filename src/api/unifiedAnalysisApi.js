@@ -12,6 +12,10 @@ export const startUnifiedRun = (request, key) => httpClient.post(runsPath, reque
 export const resumeUnifiedRun = id => httpClient.post(`${runsPath}/${id}/resume`).then(unwrap);
 export const getManualEodTarget = signal => httpClient.get(`${runsPath}/manual-target`, { signal }).then(unwrap);
 export const getMarketCollection = (id, signal) => httpClient.get(`${researchPath}/runs/${encodeURIComponent(id)}/collection`, { signal }).then(unwrap);
+const collectionRunPath = id => `${researchPath}/runs/${encodeURIComponent(id)}`;
+export const getCollectionState = (id, signal) => httpClient.get(`${collectionRunPath(id)}/state`, { signal }).then(unwrap);
+export const getCollectionItems = (id, version, page, signal) => httpClient.get(`${collectionRunPath(id)}/items`, { params: { version, page }, signal }).then(unwrap);
+export const getCollectionItem = (id, version, code, signal) => httpClient.get(`${collectionRunPath(id)}/items/${encodeURIComponent(code)}`, { params: { version }, signal }).then(unwrap);
 export const listAiSelections = (page, signal) => httpClient.get(`${researchPath}/selections`, { params: { page }, signal }).then(unwrap);
 export const getAiSelection = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}`, { signal }).then(unwrap);
 export const getAiSelectionPerformance = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}/performance`, { signal, timeout: 120000 }).then(unwrap);

@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 import SectionCard from '../../components/common/SectionCard';
 import ErrorState from '../../components/feedback/ErrorState';
 import LoadingState from '../../components/feedback/LoadingState';
-import { ANALYSIS_MODE } from '../../constants/analysisModes';
+import { ANALYSIS_MODE, ANALYSIS_MODE_LABEL } from '../../constants/analysisModes';
 import AnalysisHistoryPanel from '../../features/stock-analysis/components/AnalysisHistoryPanel';
 import ScoreContinuityPanel from '../../features/unified-analysis/ScoreContinuityPanel';
 import AnalysisNarrativePanel from '../../features/stock-analysis/components/AnalysisNarrativePanel';
@@ -104,6 +104,7 @@ function StockAnalysisContent() {
     <>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'flex-start' }} gap={2} mb={2.5}>
         <Button component={Link} to="/" startIcon={<ArrowBackRoundedIcon />} color="inherit" size="small">대시보드</Button>
+        {stockMarket === STOCK_MARKET.DOMESTIC && <Button component={Link} to={'/unified-analysis/research?' + new URLSearchParams({view:'evidence',code:stockCode,day:analysis.data?.baseDate || baseDate})}>종목 연구 근거</Button>}
         <Box sx={{ width: { xs: '100%', md: 480 } }}>
           <StockSearchAutocomplete compact initialMarket={stockMarket} />
         </Box>
@@ -159,7 +160,7 @@ function StockAnalysisContent() {
               </SectionCard>
             </Grid>
             <Grid size={{ xs: 12, lg: 7 }}>
-              <SectionCard title="팩터별 점수" caption="원시값을 점수화한 뒤 모드별 가중치를 적용합니다.">
+              <SectionCard title={`${ANALYSIS_MODE_LABEL[mode]} 팩터 점수`} caption="원시값을 점수화한 뒤 모드별 가중치를 적용합니다.">
                 <FactorScorePanel factors={analysis.data.factors} />
               </SectionCard>
             </Grid>

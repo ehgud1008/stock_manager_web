@@ -25,6 +25,27 @@ describe('시장 전체 종합분석', () => {
     decisions.getDecisionCapabilities.mockResolvedValue({ enabled: true, aiConfigured: true });
     decisions.findImportedSnapshot.mockResolvedValue(null);
   });
+  it('마감 수집 실행의 목록과 상세는 같은 버전의 원자료로 조회한다', async () => {
+    const rawRun = { ...run, engineVersion: 'eod-collection-v1/test' };
+    const stock = { code: '005930', name: '삼성전자', market: 'KOSPI', date: run.baseDate, scanStatus: 'COMPLETED', dataStatus: 'AVAILABLE', lastBar: { close: 70000 } };
+    api.listUnifiedRuns.mockResolvedValue([rawRun]);
+    api.getCollectionState.mockResolvedValue({ collectionVersion: 'raw-v1', universeRevisionId: 'revision-7' });
+    api.getCollectionItems.mockResolvedValue({ version: 'raw-v1', total: 1, page: 0, pageSize: 50, items: [stock] });
+    api.getCollectionItem.mockResolvedValue({ item: { ...stock, dailyCandles: [{ close: 70000 }] } });
+    setup();
+    const details = await screen.findByRole('button', { name: '삼성전자 수집 원자료' });
+    for (const name of ['수집 현황','연구 결과','예측 추적']) {
+      const link = new URL(screen.getByRole('link',{name}).href);
+      expect(link.searchParams.get('day')).toBe(run.baseDate);
+      expect(link.searchParams.get('revision')).toBe('revision-7');
+    }
+    fireEvent.click(details);
+    expect(await screen.findByText('저장된 일봉 1개')).toBeVisible();
+    expect(api.getCollectionItem).toHaveBeenCalledWith(run.runId, 'raw-v1', stock.code, expect.any(AbortSignal));
+    expect(api.getUnifiedItems).not.toHaveBeenCalled();
+    expect(api.getUnifiedDetail).not.toHaveBeenCalled();
+    expect(screen.queryByRole('columnheader', { name: '적합도' })).not.toBeInTheDocument();
+  });
   it('저장 결과를 먼저 보여주고 실행 도구와 추가 열은 선택할 때만 펼친다', async () => {
     setup(); await screen.findByText('삼성전자');
     expect(screen.queryByRole('button', { name: '전체 종합분석 실행' })).not.toBeInTheDocument();
@@ -312,7 +333,7 @@ describe('시장 전체 종합분석', () => {
     api.listUnifiedRuns.mockResolvedValue([savedRun]); api.getUnifiedItems.mockResolvedValue({ ...page, run: savedRun });
     render(<MemoryRouter initialEntries={['/unified-analysis?runId=' + id]}><UnifiedAnalysisPage /></MemoryRouter>);
     await screen.findByText('삼성전자');
-    expect(screen.getByRole('link', { name: '장 마감 리포트 열기' })).toHaveAttribute('href', '/daily-reports?runId=' + id);
+    expect(screen.getByRole('link', { name: '장 마감 리포트 열기' })).toHaveAttribute('href', '/daily-reports?runId=' + id + '&day=' + run.baseDate);
     expect(api.getDailyReport).not.toHaveBeenCalled(); expect(api.requestDailyReport).not.toHaveBeenCalled();
   });
 });

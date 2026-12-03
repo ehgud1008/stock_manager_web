@@ -22,6 +22,7 @@ const navigation = [
   ] },
   { label: '분석·검증 도구', items: [
   { label: '스크리너', path: '/screener', icon: <TuneOutlinedIcon /> },
+  { label: '전략 연구', path: '/research/strategies', icon: <ScienceOutlinedIcon /> },
   { label: '백테스트', path: '/backtest', icon: <ScienceOutlinedIcon /> },
   ] },
   { label: '환경 설정', items: [

@@ -1,3 +1,4 @@
+import ResearchWorkspacePage from '../../pages/analysis/ResearchWorkspacePage';
 import HoldingsPage from '../../pages/holdings/HoldingsPage';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from '../../components/layout/AppLayout';
@@ -7,7 +8,7 @@ import UnifiedAnalysisPage from '../../pages/analysis/UnifiedAnalysisPage';
 import UnifiedSingleAnalysisPage from '../../pages/analysis/UnifiedSingleAnalysisPage';
 import BacktestPage from '../../pages/backtest/BacktestPage';
 import SwingBacktestPage from '../../pages/backtest/SwingBacktestPage';
-import DashboardPage from '../../pages/dashboard/DashboardPage';
+import DashboardPage from '../../pages/dashboard/ResearchDashboardPage';
 import NotFoundPage from '../../pages/not-found/NotFoundPage';
 import ScreenerPage from '../../pages/screener/ScreenerPage';
 import SettingsPage from '../../pages/settings/SettingsPage';
@@ -32,6 +33,8 @@ export default function AppRouter() {
         <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
         <Route path={ROUTES.ANALYSIS} element={<StockAnalysisPage />} />
         <Route path={ROUTES.DAILY_REPORTS} element={<DailyReportsPage />} />
+        <Route path="/unified-analysis/research" element={<ResearchWorkspacePage />} />
+        <Route path="/research/strategies" element={<ResearchWorkspacePage mode="evolution" />} />
         <Route path={ROUTES.UNIFIED_ANALYSIS} element={<UnifiedAnalysisPage />} />
         <Route path="/trade-decisions/basket" element={<DecisionBasketPage />} />
         <Route path="/trade-decisions/statistics" element={<DecisionStatisticsPage />} />
