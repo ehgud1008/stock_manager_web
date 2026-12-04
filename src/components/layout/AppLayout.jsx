@@ -3,13 +3,15 @@ import SummarizeOutlinedIcon from '@mui/icons-material/SummarizeOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { AppBar, Box, Chip, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Stack, Toolbar, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ROUTES } from '../../constants/routes';
 
 const drawerWidth = 248;
 const navigation = [
@@ -17,7 +19,8 @@ const navigation = [
   { label: '대시보드', path: '/', icon: <DashboardOutlinedIcon /> },
   { label: '내 보유종목', path: '/holdings', icon: <AssessmentOutlinedIcon /> },
   { label: '장 마감 리포트', path: '/daily-reports', icon: <SummarizeOutlinedIcon /> },
-  { label: '종합분석', path: '/unified-analysis', icon: <AutoAwesomeOutlinedIcon /> },
+  { label: '종합분석', path: ROUTES.UNIFIED_ANALYSIS, icon: <AutoAwesomeOutlinedIcon /> },
+  { label: '실행 모니터링', path: ROUTES.EXECUTION_MONITORING, icon: <MonitorHeartOutlinedIcon /> },
   { label: '개별 종목분석', path: '/analysis/005930', icon: <AssessmentOutlinedIcon /> },
   ] },
   { label: '분석·검증 도구', items: [
@@ -32,6 +35,7 @@ const navigation = [
 
 function NavigationContent({ onNavigate }) {
   const location = useLocation();
+  const monitoringActive = Boolean(matchPath(ROUTES.EXECUTION_MONITORING, location.pathname));
   return (
     <Stack height="100%">
       <Stack direction="row" alignItems="center" gap={1.25} px={2.5} py={2.8}>
@@ -43,9 +47,12 @@ function NavigationContent({ onNavigate }) {
       <Typography component="h2" variant="overline" color="text.secondary" px={2.5} pt={2.5} pb={0.5}>{group.label}</Typography>
       <List aria-label={group.label} sx={{ px: 1.5, py: 0 }}>
         {group.items.map((item) => {
-          const selected = item.path === '/' ? location.pathname === '/' : item.path.startsWith('/analysis/') ? location.pathname.startsWith('/analysis/') : location.pathname.startsWith(item.path);
+          const matchUnifiedExactly = monitoringActive && item.path === ROUTES.UNIFIED_ANALYSIS;
+          const selected = item.path === '/' || matchUnifiedExactly ? location.pathname === item.path
+            : item.path.startsWith('/analysis/') ? location.pathname.startsWith('/analysis/')
+              : location.pathname.startsWith(item.path);
           return (
-            <ListItemButton key={item.path} component={NavLink} to={item.path} onClick={onNavigate} selected={selected} sx={{ mb: 0.5, borderRadius: 2, '&.Mui-selected': { bgcolor: 'rgba(139,218,99,.1)', color: 'primary.light', '&:hover': { bgcolor: 'rgba(139,218,99,.14)' } } }}>
+            <ListItemButton key={item.path} component={NavLink} to={item.path} end={matchUnifiedExactly} onClick={onNavigate} selected={selected} sx={{ mb: 0.5, borderRadius: 2, '&.Mui-selected': { bgcolor: 'rgba(139,218,99,.1)', color: 'primary.light', '&:hover': { bgcolor: 'rgba(139,218,99,.14)' } } }}>
               <ListItemIcon sx={{ minWidth: 38, color: selected ? 'primary.main' : 'text.secondary' }}>{item.icon}</ListItemIcon>
               <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: 14, fontWeight: selected ? 650 : 500 }} />
             </ListItemButton>

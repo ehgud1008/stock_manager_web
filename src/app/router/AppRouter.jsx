@@ -37,7 +37,7 @@ export default function AppRouter() {
         <Route path="/unified-analysis/research" element={<ResearchWorkspacePage />} />
         <Route path="/research/strategies" element={<ResearchWorkspacePage mode="evolution" />} />
         <Route path={ROUTES.UNIFIED_ANALYSIS} element={<UnifiedAnalysisPage />} />
-        <Route path="/unified-analysis/execution-monitoring" element={<ExecutionMonitoringPage />} />
+        <Route path={ROUTES.EXECUTION_MONITORING} element={<ExecutionMonitoringPage />} />
         <Route path="/trade-decisions/basket" element={<DecisionBasketPage />} />
         <Route path="/trade-decisions/statistics" element={<DecisionStatisticsPage />} />
         <Route path={`${ROUTES.UNIFIED_ANALYSIS}/stock`} element={<UnifiedSingleAnalysisPage />} />
