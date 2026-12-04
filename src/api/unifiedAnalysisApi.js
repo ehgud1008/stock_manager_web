@@ -2,6 +2,7 @@ import httpClient from './httpClient';
 
 const runsPath = '/v1/unified-analysis/runs';
 const researchPath = '/v1/unified-analysis/research';
+const aiSelectionReadTimeout = 120000;
 const unwrap = ({ data }) => {
   if (!data?.success) throw new Error(data?.message || '종합분석 요청을 완료하지 못했습니다.');
   return data.data;
@@ -16,9 +17,9 @@ const collectionRunPath = id => `${researchPath}/runs/${encodeURIComponent(id)}`
 export const getCollectionState = (id, signal) => httpClient.get(`${collectionRunPath(id)}/state`, { signal }).then(unwrap);
 export const getCollectionItems = (id, version, page, signal) => httpClient.get(`${collectionRunPath(id)}/items`, { params: { version, page }, signal }).then(unwrap);
 export const getCollectionItem = (id, version, code, signal) => httpClient.get(`${collectionRunPath(id)}/items/${encodeURIComponent(code)}`, { params: { version }, signal }).then(unwrap);
-export const listAiSelections = (page, signal) => httpClient.get(`${researchPath}/selections`, { params: { page }, signal }).then(unwrap);
-export const getAiSelection = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}`, { signal }).then(unwrap);
-export const getAiSelectionPerformance = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}/performance`, { signal, timeout: 120000 }).then(unwrap);
+export const listAiSelections = (page, signal) => httpClient.get(`${researchPath}/selections`, { params: { page }, signal, timeout: aiSelectionReadTimeout }).then(unwrap);
+export const getAiSelection = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}`, { signal, timeout: aiSelectionReadTimeout }).then(unwrap);
+export const getAiSelectionPerformance = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}/performance`, { signal, timeout: aiSelectionReadTimeout }).then(unwrap);
 export const recoverUnifiedRun = id => httpClient.post(`${runsPath}/${id}/recover`).then(unwrap);
 export const getUnifiedItems = (id, params, signal) => httpClient.get(`${runsPath}/${id}/items`, { params, signal }).then(unwrap);
 export const getUnifiedDetail = (id, code, signal) => httpClient.get(`${runsPath}/${id}/items/${code}`, { signal }).then(unwrap);
