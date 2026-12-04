@@ -165,6 +165,7 @@ export default function UnifiedAnalysisPage() {
   </>;
 
   return <Stack gap={2.5}>
+    {!archived && <Button component={Link} to={runId ? `/unified-analysis/execution-monitoring?runId=${encodeURIComponent(runId)}` : '/unified-analysis/execution-monitoring'} sx={{ alignSelf: 'flex-start' }}>실행 모니터링</Button>}
     <Stack direction="row" gap={1} flexWrap="wrap">{[['collection','수집 현황'],['evidence','연구 결과'],['tracking','예측 추적']].map(([view,title]) => <Button key={view} component={Link} to={researchLink(view)} disabled={(!researchDay && (!runsLoaded || Boolean(runId))) || (collectionOnly && !context)}>{title}</Button>)}</Stack>
     <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={2}>
       <Box><Typography variant="overline" color="primary.main">UNIFIED ANALYSIS</Typography><Typography variant="h1" sx={{ fontSize: { xs: '1.8rem', md: '2.5rem' } }} mt={0.5}>종합분석</Typography>

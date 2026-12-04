@@ -21,6 +21,12 @@ export const listAiSelections = (page, signal) => httpClient.get(`${researchPath
 export const getAiSelection = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}`, { signal, timeout: aiSelectionReadTimeout }).then(unwrap);
 export const getAiSelectionPerformance = (id, signal) => httpClient.get(`${researchPath}/selections/${encodeURIComponent(id)}/performance`, { signal, timeout: aiSelectionReadTimeout }).then(unwrap);
 export const recoverUnifiedRun = id => httpClient.post(`${runsPath}/${id}/recover`).then(unwrap);
+const executionMonitoringPath = id => `${runsPath}/${encodeURIComponent(id)}/execution-monitoring`;
+export const getExecutionMonitoring = (id, signal) => httpClient.get(executionMonitoringPath(id), { signal }).then(unwrap);
+export const getExecutionMonitoringIssues = (id, stage, page, signal) =>
+  httpClient.get(`${executionMonitoringPath(id)}/issues`, { signal, params: { stage, page } }).then(unwrap);
+export const getExecutionMonitoringAgents = (id, signal) =>
+  httpClient.get(`${executionMonitoringPath(id)}/agents`, { signal }).then(unwrap);
 export const getUnifiedItems = (id, params, signal) => httpClient.get(`${runsPath}/${id}/items`, { params, signal }).then(unwrap);
 export const getUnifiedDetail = (id, code, signal) => httpClient.get(`${runsPath}/${id}/items/${code}`, { signal }).then(unwrap);
 export const getUnifiedArchiveDetail = (id, code, signal) =>

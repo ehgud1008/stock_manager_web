@@ -5,6 +5,7 @@ import AppLayout from '../../components/layout/AppLayout';
 import StockAnalysisPage from '../../pages/analysis/StockAnalysisPage';
 import DailyReportsPage from '../../pages/analysis/DailyReportsPage';
 import UnifiedAnalysisPage from '../../pages/analysis/UnifiedAnalysisPage';
+import ExecutionMonitoringPage from '../../pages/analysis/ExecutionMonitoringPage';
 import UnifiedSingleAnalysisPage from '../../pages/analysis/UnifiedSingleAnalysisPage';
 import BacktestPage from '../../pages/backtest/BacktestPage';
 import SwingBacktestPage from '../../pages/backtest/SwingBacktestPage';
@@ -36,6 +37,7 @@ export default function AppRouter() {
         <Route path="/unified-analysis/research" element={<ResearchWorkspacePage />} />
         <Route path="/research/strategies" element={<ResearchWorkspacePage mode="evolution" />} />
         <Route path={ROUTES.UNIFIED_ANALYSIS} element={<UnifiedAnalysisPage />} />
+        <Route path="/unified-analysis/execution-monitoring" element={<ExecutionMonitoringPage />} />
         <Route path="/trade-decisions/basket" element={<DecisionBasketPage />} />
         <Route path="/trade-decisions/statistics" element={<DecisionStatisticsPage />} />
         <Route path={`${ROUTES.UNIFIED_ANALYSIS}/stock`} element={<UnifiedSingleAnalysisPage />} />
