@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readResearch } from '../../api/researchApi';
@@ -13,6 +13,25 @@ beforeEach(() => {
 function Location() {
   return <output aria-label="현재 경로">{useLocation().search}</output>;
 }
+it.each([
+  ['', '2026-12-05T01:00:00.000Z'],
+  ['&at=2026-12-04T14%3A59%3A59.999Z', '2026-12-04T14:59:59.999Z'],
+])('연구 결과는 조회 시각을 사용하고 명시된 과거 시각은 유지한다 (%s)', async (atQuery, expected) => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-05T01:00:00Z'));
+  try {
+    render(<MemoryRouter initialEntries={['/unified-analysis/research?view=evidence&day=2026-12-04' + atQuery]}>
+      <ResearchWorkspacePage/>
+    </MemoryRouter>);
+    await waitFor(() => {
+      const urls = readResearch.mock.calls.map(([url]) => new URL(url, 'https://example.test'));
+      const requests = urls.filter(url => url.pathname.endsWith('/by-date/2026-12-04'));
+      expect(requests).toHaveLength(3);
+      expect(requests.map(url => url.searchParams.get('availableAt'))).toEqual(Array(3).fill(expected));
+    });
+  } finally {
+    now.mockRestore();
+  }
+});
 it('과거 수집 개정을 유지하고 다른 개정의 팩터와 전략을 숨긴다',async () => {
   render(<MemoryRouter initialEntries={['/unified-analysis/research?view=collection&day=2026-11-27&revision=master-2']}>
     <ResearchWorkspacePage/><Location/></MemoryRouter>);

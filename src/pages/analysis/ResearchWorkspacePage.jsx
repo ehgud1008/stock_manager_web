@@ -15,7 +15,12 @@ export default function ResearchWorkspacePage({ mode }) {
   const selectedDay=params.get('day');
   const day=/^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '') && Number.isFinite(Date.parse(selectedDay+'T00:00:00+09:00')) && selectedDay<=koreaToday() ? selectedDay : koreaToday();
   const requestedAt=params.get('at');
-  const at=useMemo(()=>requestedAt && Number.isFinite(Date.parse(requestedAt)) && Date.parse(requestedAt)<=Date.now() ? new Date(requestedAt).toISOString() : dateCutoff(day),[day,requestedAt]);
+  const at=useMemo(() => {
+    const now = Date.now();
+    const cutoff = Date.parse(requestedAt || '');
+    if (Number.isFinite(cutoff) && cutoff <= now) return new Date(cutoff).toISOString();
+    return view === 'evidence' ? new Date(now).toISOString() : dateCutoff(day);
+  }, [day, requestedAt, view]);
   const code=params.get('code');
   const pins={factors:params.get('factors'),screening:params.get('screening'),forecast:params.get('forecast')};
   function viewLink(v, allStocks = false) {
